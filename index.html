@@ -3,10 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>캐릭터 옷장</title>
+<title>나의 캐릭터 옷장</title>
 <meta name="description" content="NAI 의상 태그를 카테고리별로 모아두고 원클릭으로 복사하는 캐릭터 옷장">
 <meta name="theme-color" content="#fff5f8">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="캐릭터 옷장">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Jua&family=Gowun+Batang:wght@400;700&family=Cormorant+Garamond:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
@@ -264,6 +270,12 @@ textarea.in{resize:vertical;min-height:96px;background:var(--sf);font-size:15px;
 .menu{display:grid;gap:8px}
 .menu .btn{justify-content:flex-start;border-radius:calc(var(--r)*.55);min-height:52px}
 .note{font-size:13px;color:var(--mu);margin:14px 0 0;line-height:1.6}
+.pvw{margin-top:12px;max-height:min(46vh,420px);overflow:auto;border-radius:calc(var(--r)*.6);border:1px dashed var(--ln);padding:12px;background:repeating-conic-gradient(#f1f1f4 0 25%,#fff 0 50%) 50%/18px 18px}
+.pvw.busy{opacity:.5}
+.dlg p.pre{white-space:pre-line}
+.guide{display:grid;gap:8px;margin:12px 0 0}
+.guide div{padding:10px 14px;border-radius:calc(var(--r)*.55);background:var(--sf2);font-size:14px}
+.guide b{display:block;font-size:13px;color:var(--ac)}
 .toast{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom));z-index:90;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:14px;font-weight:500;box-shadow:0 14px 30px -12px rgba(0,0,0,.4);transition:opacity .2s,transform .25s;max-width:calc(100vw - 32px);text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -280,6 +292,7 @@ textarea.in{resize:vertical;min-height:96px;background:var(--sf);font-size:15px;
       </div>
     </div>
     <div class="acts">
+      <button class="btn t" data-act="install" id="bInst" hidden><i data-ic="inst"></i><span>앱 설치</span></button>
       <button class="btn t" data-act="theme"><i data-ic="pal"></i><span>테마</span></button>
       <button class="btn t" data-act="export"><i data-ic="dl"></i><span>HTML 내보내기</span></button>
       <button class="ib" data-act="more" aria-label="백업과 저장 정보"><i data-ic="more"></i></button>
@@ -328,6 +341,8 @@ const P={
  search:'<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>',
  img:'<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 4.5-4.5 3.5 3.5 3-3 5 5"/>',
  dots:'<circle cx="12" cy="6" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="18" r="1.4" fill="currentColor" stroke="none"/>',
+ post:'<path d="M6 3.5h8.5l4 4v13H6z"/><path d="M14.5 3.5v4h4"/><path d="M9 12h6M9 15.5h4"/><path d="M17.5 13.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7-1.7-.8 1.7-.8Z" fill="currentColor" stroke="none"/>',
+ inst:'<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M12 7.5v6.5m0 0-2.6-2.6M12 14l2.6-2.6M10 17.5h4"/>',
  checks:'<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="m8.5 12.2 2.4 2.4 4.8-5"/>',
  move:'<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/><path d="M9.5 13.5h6.5m-2.5-2.5 2.5 2.5-2.5 2.5"/>'
 };
@@ -490,7 +505,7 @@ function renderSel(){
  let bar=$('#selbar');if(!S.sel){if(bar)bar.remove();return}
  if(!bar){bar=document.createElement('div');bar.id='selbar';bar.className='selbar';bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','선택한 의상');document.body.appendChild(bar)}
  const n=S.sel.size,V=visible(),all=V.length&&V.every(o=>S.sel.has(o.id));
- bar.innerHTML=`<b>${n}벌 선택</b><button class="btn sm ghost" data-act="selall" title="${all?'선택 해제':'보이는 의상 전체 선택'}">${ic('checks')}<span>${all?'선택 해제':'전체 선택'}</span></button>${S.canWrite?`<button class="btn sm ghost" data-act="selmove" ${n?'':'disabled'} title="카테고리 이동">${ic('move')}<span>이동</span></button><button class="btn sm ghost" data-act="seldel" ${n?'':'disabled'} title="삭제">${ic('trash')}<span>삭제</span></button>`:''}<button class="btn sm pri" data-act="selexport" ${n?'':'disabled'}>${ic('dl')}<span>내보내기</span></button><button class="ib" data-act="selend" aria-label="선택 끝내기">${ic('x')}</button>`}
+ bar.innerHTML=`<b>${n}벌 선택</b><button class="btn sm ghost" data-act="selall" title="${all?'선택 해제':'보이는 의상 전체 선택'}">${ic('checks')}<span>${all?'선택 해제':'전체 선택'}</span></button>${S.canWrite?`<button class="btn sm ghost" data-act="selmove" ${n?'':'disabled'} title="카테고리 이동">${ic('move')}<span>이동</span></button><button class="btn sm ghost" data-act="seldel" ${n?'':'disabled'} title="삭제">${ic('trash')}<span>삭제</span></button>`:''}<button class="btn sm ghost" data-act="selpost" ${n?'':'disabled'} title="글꾸 복사">${ic('post')}<span>글꾸 복사</span></button><button class="btn sm pri" data-act="selexport" ${n?'':'disabled'}>${ic('dl')}<span>내보내기</span></button><button class="ib" data-act="selend" aria-label="선택 끝내기">${ic('x')}</button>`}
 function renderFoot(){const m=S.mode==='cloud'?'<b>자동 저장</b> · Claude 저장소에 저장돼 다른 기기에서도 같은 옷장이 열려요':S.mode==='readonly'?'<b>보기 전용</b> · 복사와 내보내기만 할 수 있어요':S.mode==='local'?'<b>이 브라우저에 저장</b> · 다른 기기로 옮길 땐 백업 파일을 쓰세요':'';$('#foot').innerHTML=`<span>${m}</span>${S.note?`<span>${esc(S.note)}</span>`:''}<span>이미지는 메타데이터를 지운 PNG로 올라가요 · 투명 배경 유지</span>`}
 function render(){document.documentElement.dataset.stage=S.stage==='theme'?'':S.stage;renderHead();renderTabs();renderChips();renderGrid();renderSel();renderFoot();if(S.open)renderPost()}
 
@@ -501,7 +516,7 @@ function renderPost(){
  if(!o){if(el)closeOv(el);S.open=null;return}
  if(!el){el=document.createElement('div');el.id='post';el.className='ov pov';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el._onclose=()=>{S.open=null};openOv(el)}
  const L=visible(),i=L.findIndex(x=>x.id===o.id),c=catById(o.catId),src=store.src(o),bl=(o.blocks||[]).filter(b=>b.text);
- el.innerHTML=`<div class="pin"><div class="ptop"><button class="btn" data-act="close">${ic('back')}<span>옷장으로</span></button><div class="sp"></div><button class="ib" data-act="prev" ${i>0?'':'disabled'} aria-label="이전 의상">${ic('left')}</button><span class="pos">${i>-1?`${i+1} / ${L.length}`:''}</span><button class="ib" data-act="next" ${i>-1&&i<L.length-1?'':'disabled'} aria-label="다음 의상">${ic('right')}</button><button class="ib" data-act="exportone" aria-label="이 의상만 내보내기" title="이 의상만 HTML로 내보내기">${ic('dl')}</button>${S.canWrite?`<button class="ib" data-act="edit" aria-label="수정">${ic('edit')}</button><button class="ib dz" data-act="del" aria-label="삭제">${ic('trash')}</button>`:''}</div>
+ el.innerHTML=`<div class="pin"><div class="ptop"><button class="btn" data-act="close">${ic('back')}<span>옷장으로</span></button><div class="sp"></div><button class="ib" data-act="prev" ${i>0?'':'disabled'} aria-label="이전 의상">${ic('left')}</button><span class="pos">${i>-1?`${i+1} / ${L.length}`:''}</span><button class="ib" data-act="next" ${i>-1&&i<L.length-1?'':'disabled'} aria-label="다음 의상">${ic('right')}</button><button class="ib" data-act="postone" aria-label="글꾸로 복사" title="배포용 글꾸 HTML로 복사">${ic('post')}</button><button class="ib" data-act="exportone" aria-label="이 의상만 내보내기" title="이 의상만 HTML로 내보내기">${ic('dl')}</button>${S.canWrite?`<button class="ib" data-act="edit" aria-label="수정">${ic('edit')}</button><button class="ib dz" data-act="del" aria-label="삭제">${ic('trash')}</button>`:''}</div>
  <div class="pgrid"><figure class="pst">${ARCH}${src?`<img src="${esc(src)}" alt="${esc(o.title)}">`:PH('샘플 이미지 없음')}<div class="seg" role="group" aria-label="이미지 배경">${STG.map(([k,t])=>`<button data-act="stage" data-s="${k}" class="${S.stage===k?'on':''}" aria-pressed="${S.stage===k}">${t}</button>`).join('')}</div>${o.w?`<span class="dim">${o.w} × ${o.h}${o.alpha?' · 투명':''}</span>`:''}</figure>
  <div class="sheet"><p class="pcat">${esc(c?c.name:'미분류')}</p><h2>${esc(o.title||'이름 없는 의상')}</h2><div class="orn" aria-hidden="true"><i></i></div>${(o.labels||[]).length?`<div class="lbls">${o.labels.map(l=>`<span class="lb">#${esc(l)}</span>`).join('')}</div>`:''}
  ${bl.length?`<button class="btn pri wide" data-act="copyall">${ic('copy')}<span>태그 전체 복사</span></button>`:''}
@@ -578,8 +593,8 @@ function openTheme(){const el=document.createElement('div');el.className='ov dov
  const draw=()=>{el.innerHTML=`<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="tH"><h3 id="tH">옷장 테마</h3><p>고르면 바로 바뀌어요. 내보내는 HTML에도 고른 테마를 쓸 수 있어요.</p><div class="skins">${Object.entries(SKINS).map(([k,s0])=>{const s=skinOf(k);return`<button class="sk ${k===cur()?'on':''}" data-k="${k}" aria-pressed="${k===cur()}" style="--pbg:${s.bg};--psf:${s.sf};--pac:${s.acg};--pln:${s.ln};--pink:${s.ink};--ptf:${s.tf}"><span class="skp"><span class="skc"><b>Aa 옷장</b><i></i></span></span><span class="skn">${s.name}</span></button>`}).join('')}</div><div class="dbtn"><button type="button" class="btn pri" data-done>완료</button></div></div>`};
  draw();el.addEventListener('click',async e=>{const b=e.target.closest('[data-k]');if(b){const k=b.dataset.k;applySkin(k);if(S.canWrite){try{await store.saveMeta({...S.meta,theme:k})}catch(err){toast(errMsg(err))}}else LS.set('skin',k);draw();return}if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});openOv(el)}
 function openMore(){const el=document.createElement('div');el.className='ov dov';
- el.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mH"><h3 id="mH">백업과 저장</h3><p>백업 파일에는 이미지까지 모두 들어가요.</p><div class="menu"><button class="btn" data-m="bk">${ic('dl')} 백업 파일로 저장 (.json)</button>${S.canWrite?`<button class="btn" data-m="rs">${ic('up')} 백업 불러오기</button>`:''}</div><p class="note">${S.mode==='cloud'?'지금은 Claude 저장소에 자동 저장돼요. 이 페이지를 공유받은 사람은 보기·복사만 할 수 있어요.':S.mode==='readonly'?'보기 전용 옷장이에요. 테마는 이 브라우저에만 기억돼요.':'지금은 이 브라우저에 저장돼요. 브라우저 데이터를 지우면 함께 사라지니 가끔 백업해주세요.'}</p><div class="dbtn"><button type="button" class="btn pri" data-done>닫기</button></div></div>`;
- el.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){closeOv(el);if(m.dataset.m==='bk')backup();else $('#rf').click();return}if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});openOv(el)}
+ el.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="mH"><h3 id="mH">백업과 저장</h3><p>백업 파일에는 이미지까지 모두 들어가요.</p><div class="menu"><button class="btn" data-m="inst">${ic('inst')} 앱으로 설치하기</button><button class="btn" data-m="bk">${ic('dl')} 백업 파일로 저장 (.json)</button>${S.canWrite?`<button class="btn" data-m="rs">${ic('up')} 백업 불러오기</button>`:''}</div><p class="note">${S.mode==='cloud'?'지금은 Claude 저장소에 자동 저장돼요. 이 페이지를 공유받은 사람은 보기·복사만 할 수 있어요.':S.mode==='readonly'?'보기 전용 옷장이에요. 테마는 이 브라우저에만 기억돼요.':'지금은 이 브라우저에 저장돼요. 브라우저 데이터를 지우면 함께 사라지니 가끔 백업해주세요.'}</p><div class="dbtn"><button type="button" class="btn pri" data-done>닫기</button></div></div>`;
+ el.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){closeOv(el);if(m.dataset.m==='bk')backup();else if(m.dataset.m==='inst')doInstall();else $('#rf').click();return}if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});openOv(el)}
 async function backup(){toast('백업 파일을 만드는 중…');const out=[];for(const o of S.outfits){let image=null;if(o.imageId){const b=await store.blob(o);if(b)image=await toDataURL(b)}const r={...o,image};delete r.imageUrl;delete r.imageId;out.push(r)}
  const data=JSON.stringify({app:'nai-closet',version:1,exportedAt:new Date().toISOString(),meta:S.meta,cats:S.cats,outfits:out});
  const ok=await saveFile(`${fname(S.meta.title)}_백업_${fmt(Date.now()).replace(/\./g,'')}.json`,data);if(ok)toast('백업 파일을 저장했어요')}
@@ -610,6 +625,69 @@ function openExport(pre){const el=document.createElement('div');el.className='ov
     const ok=await saveFile(nm,html);if(ok){closeOv(el);toast('HTML 페이지로 내보냈어요')}else{go.disabled=false;$('#xP',el).textContent=''}}
    catch(err){go.disabled=false;$('#xP',el).textContent='내보내지 못했어요'}return}
   if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});openOv(el)}
+
+/* ---------- 글꾸 (forum post) ---------- */
+function hlInline(t,k){let neg=false;return esc(t).replace(/(-?\d+(?:\.\d+)?::)|(::)|(,)/g,(m,w,c)=>{if(w){neg=w[0]==='-';return`<span style="color:${neg?k.neg:k.ac};font-weight:700;">${w}</span>`}if(c){const r=`<span style="color:${neg?k.neg:k.ac};font-weight:700;">::</span>`;neg=false;return r}return`<span style="color:${k.mu};">,</span>`})}
+const solid=(g,f)=>/^#/.test(g)?g:f;
+async function buildPost(ids,skin,opt,prog){
+ const k=skinOf(skin),L=sortL(S.outfits.filter(o=>ids.includes(o.id))),one=L.length===1;
+ const acs=solid(k.acg,k.ac),dark=k.scheme==='dark';
+ const imgs=new Map();
+ if(opt.img){let i=0;const w=L.filter(o=>o.imageId);for(const o of w){const b=await store.blob(o);if(b){const u=await toDataURL(b);if(/^data:image\//.test(u))imgs.set(o.id,u)}prog&&prog(++i,w.length)}}
+ const F="font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;";
+ let aw='';
+ if(k.aw==='stripe'){aw=`<div style="height:5px;background-color:${k.hook};"></div><div style="display:flex;height:22px;overflow:hidden;">${Array.from({length:18},(_,i)=>`<span style="flex:1;background-color:${i%2?k.aw2:k.aw1};border-radius:0 0 999px 999px;"></span>`).join('')}</div>`}
+ else if(k.aw==='rule'){aw=`<div style="height:14px;"></div><div style="margin:0 20px;border-top:3px double ${k.hook};text-align:center;height:0;"><span style="display:inline-block;position:relative;top:-11px;padding:0 10px;background-color:${k.bg};color:${k.hook};font-size:13px;line-height:18px;">◆</span></div>`}
+ else aw='<div style="height:10px;"></div>';
+ const pill=(t,on)=>`<span style="display:inline-block;padding:1px 9px;margin:0 4px 4px 0;border-radius:999px;background-color:${on?acs:k.sf2};color:${on?k.acI:k.mu};font-size:12px;">${t}</span>`;
+ const blk=b=>`<div style="margin:12px 0 0;border-radius:12px;border:1px solid ${k.ln};background-color:${k.bg};overflow:hidden;"><div style="padding:8px 14px;border-bottom:1px dashed ${k.ln};font-size:13px;font-weight:700;color:${k.ink};background-color:${k.sf};"><span style="display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background-color:${k.ac};vertical-align:1px;"></span>${esc(b.label||'태그')}<span style="float:right;font-weight:400;font-size:12px;color:${k.mu};">태그 ${tagCount(b.text)}개</span></div><div style="padding:10px 14px 12px;font-size:13.5px;line-height:1.8;color:${k.ink};background-color:${k.bg};word-break:break-word;-webkit-user-select:all;user-select:all;">${hlInline(b.text,k)}</div></div>`;
+ const card=o=>{const c=catById(o.catId),u=imgs.get(o.id),bl=(o.blocks||[]).filter(b=>b.text);return`<div style="margin:16px 20px 0;padding:18px;border-radius:16px;border:1px solid ${k.ln};background-color:${k.sf};color:${k.ink};">${one?'':`<div style="font-size:18px;font-weight:800;line-height:1.3;color:${k.ink};">${esc(o.title)}</div><div style="margin:3px 0 0;font-size:12.5px;color:${k.mu};">${esc(c?c.name:'미분류')}</div>`}${(o.labels||[]).length?`<div style="margin:${one?0:8}px 0 0;">${o.labels.map(l=>pill('#'+esc(l))).join('')}</div>`:''}${u?`<div style="margin:12px 0 0;text-align:center;"><img src="${u}" alt="${esc(o.title)}" style="display:inline-block;width:100%;max-width:340px;height:auto;border-radius:12px;background-color:${dark?k.sf2:'#ffffff'};border:1px solid ${k.ln};"></div>`:''}${bl.map(blk).join('')}${opt.memo&&o.memo?`<div style="margin:12px 0 0;padding:10px 14px;border-radius:12px;border:1px dashed ${k.ln};font-size:13px;color:${k.mu};white-space:pre-wrap;">${esc(o.memo)}</div>`:''}</div>`};
+ const c0=one?catById(L[0].catId):null;
+ const head=one?`<div style="display:inline-block;padding:3px 13px;border-radius:999px;background-color:${k.sf};border:1px solid ${k.ln};color:${k.ac};font-size:12.5px;font-weight:700;">${esc(S.meta.title||'나의 캐릭터 옷장')} · ${esc(c0?c0.name:'미분류')}</div><div style="margin:12px 0 0;font-size:30px;line-height:1.2;font-weight:800;color:${k.ink};">${esc(L[0].title)}</div>`
+  :`<div style="display:inline-block;padding:3px 13px;border-radius:999px;background-color:${k.sf};border:1px solid ${k.ln};color:${k.ac};font-size:12.5px;font-weight:700;">의상 ${L.length}벌</div><div style="margin:12px 0 0;font-size:30px;line-height:1.2;font-weight:800;color:${k.ink};">${esc(S.meta.title||'나의 캐릭터 옷장')}</div>`;
+ return`<div style="max-width:680px;margin:0 auto;background-color:${k.bg};border:1px solid ${k.ln};border-radius:20px;overflow:hidden;${F}color:${k.ink};line-height:1.7;word-break:keep-all;">${aw}<div style="padding:24px 20px 2px;text-align:center;">${head}<div style="margin:8px 0 0;font-size:12.5px;color:${k.mu};">태그 칸을 누르면 한 번에 선택돼요</div></div>${L.map(card).join('')}<div style="margin:20px 0 0;padding:14px 20px 18px;border-top:1px dashed ${k.ln};text-align:center;font-size:12px;color:${k.mu};">${esc(S.meta.title||'나의 캐릭터 옷장')} ♡</div></div>`}
+async function copyPost(html){
+ try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([html],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);return true}}catch(e){}
+ return copyText(html)}
+function openPostCopy(ids){const el=document.createElement('div');el.className='ov dov';const curSkin=S.canWrite?S.meta.theme:LS.get('skin',S.meta.theme);const one=ids.length===1?S.outfits.find(o=>o.id===ids[0]):null;const hasImg=S.outfits.some(o=>ids.includes(o.id)&&o.imageId);
+ el.innerHTML=`<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="gH"><h3 id="gH">글꾸로 복사</h3><p>${one?`'${esc(one.title)}'`:`선택한 의상 ${ids.length}벌`}을 배포 게시판용 꾸밈 글로 만들어요. 전부 한 div 안 인라인 스타일, 표 없음, 색 고정이에요.</p>
+ <div class="opts"><div class="field" style="margin:0"><label for="gSk">테마</label><select class="in" id="gSk">${Object.keys(SKINS).map(x=>`<option value="${x}" ${x===curSkin?'selected':''}>${skinOf(x).name}</option>`).join('')}</select></div>
+ <label class="rad"><input type="checkbox" id="gMemo" checked> 메모 넣기</label>
+ <label class="rad ${hasImg?'':'off'}"><input type="checkbox" id="gImg" ${hasImg?'':'disabled'}> 샘플 이미지 넣기 <span class="opt">글이 아주 길어지고, 게시판에 따라 이미지가 지워질 수 있어요</span></label></div>
+ <div class="pvw" id="gPv" aria-label="미리보기"></div><p class="prog" id="gP"></p>
+ <div class="dbtn"><button type="button" class="btn" data-done>닫기</button><button type="button" class="btn pri" data-go disabled>${ic('copy')} HTML 코드 복사</button></div></div>`;
+ let html='',seq=0;
+ const make=async()=>{const my=++seq,go=$('[data-go]',el),pv=$('#gPv',el);go.disabled=true;pv.classList.add('busy');
+  try{const h=await buildPost(ids,$('#gSk',el).value,{img:$('#gImg',el).checked,memo:$('#gMemo',el).checked},(i,t)=>{$('#gP',el).textContent=`이미지 묶는 중… ${i}/${t}`});if(my!==seq)return;html=h;pv.innerHTML=h;pv.classList.remove('busy');go.disabled=false;$('#gP',el).textContent=`${(new Blob([h]).size/1024).toFixed(h.length>1048576?0:1)} KB`}catch(e){$('#gP',el).textContent='만들지 못했어요'}};
+ el.addEventListener('change',e=>{if(e.target.matches('#gSk,#gImg,#gMemo'))make()});
+ el.addEventListener('click',async e=>{if(e.target.closest('[data-go]')){if(!html)return;const ok=await copyPost(html);toast(ok?'글꾸 HTML을 복사했어요. 게시판 HTML 입력란에 붙여넣으세요':'복사하지 못했어요');if(ok)closeOv(el);return}if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});
+ openOv(el);make()}
+
+/* ---------- install ---------- */
+const HAS_MANIFEST=!!document.querySelector('link[rel=manifest]');
+const isStandalone=()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}};
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let BIP=null,DESK=null,deskState='unavailable';
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();BIP=e;updInst()});
+window.addEventListener('appinstalled',()=>{BIP=null;updInst();toast('앱으로 설치했어요')});
+function updInst(){const b=$('#bInst');if(!b)return;b.hidden=isStandalone()||!(deskState==='available'||BIP||(HAS_MANIFEST&&isIOS))}
+async function doInstall(){
+ if(deskState==='available'&&DESK){try{const r=await DESK.install.request();if(r==='installed')toast('Claude 데스크톱 앱에 설치하고 있어요');else if(r==='failed'||r==='unavailable')installGuide()}catch(e){installGuide()}return}
+ if(BIP){const e=BIP;BIP=null;e.prompt();try{const c=await e.userChoice;if(c.outcome==='accepted')toast('앱으로 설치했어요')}catch(_){}updInst();return}
+ installGuide()}
+function installGuide(){const el=document.createElement('div');el.className='ov dov';
+ const art=IN_ART;
+ el.innerHTML=`<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="iH"><h3 id="iH">앱으로 설치하기</h3>${art?`<p>지금 보고 계신 Claude 안의 옷장은 브라우저 주소창으로는 설치되지 않아요. 아래 방법 중 하나를 쓰세요.</p><div class="guide"><div><b>Claude 데스크톱 앱</b>이 아티팩트를 데스크톱 앱에서 열고, 메뉴의 Install as app(앱으로 설치)을 누르세요.</div><div><b>브라우저 앱으로 쓰기</b>GitHub Pages에 올린 옷장 주소를 Chrome·Edge·Safari로 열면 설치할 수 있어요.</div></div>`
+ :`<div class="guide"><div><b>PC Chrome · Edge</b>주소창 오른쪽의 설치 아이콘(모니터에 화살표)을 누르거나, 메뉴 ⋮ → 전송, 저장, 공유 → 페이지를 앱으로 설치</div><div><b>안드로이드 Chrome</b>메뉴 ⋮ → 앱 설치 (또는 홈 화면에 추가)</div><div><b>아이폰 · 아이패드 Safari</b>공유 버튼 → 홈 화면에 추가</div></div><p class="note">설치 메뉴가 안 보이면 https 주소(GitHub Pages)로 열었는지, 이미 설치되어 있지 않은지 확인해주세요. 파일을 더블클릭해서 연 상태(file://)에서는 설치되지 않아요.</p>`}<div class="dbtn"><button type="button" class="btn pri" data-done>확인</button></div></div>`;
+ el.addEventListener('click',e=>{if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});openOv(el)}
+function drawIcon(){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.scale(.5,.5);
+ const g=x.createLinearGradient(0,0,512,512);g.addColorStop(0,'#ffb6cc');g.addColorStop(1,'#e46f98');x.fillStyle=g;x.beginPath();if(x.roundRect)x.roundRect(0,0,512,512,112);else x.rect(0,0,512,512);x.fill();
+ x.fillStyle='rgba(255,255,255,.35)';for(let i=0;i<8;i++){x.beginPath();x.arc(32+i*64,0,32,0,Math.PI);x.fill()}
+ x.strokeStyle='#fff';x.lineWidth=24;x.lineCap='round';x.stroke(new Path2D('M218 158a38 38 0 1 1 38 38v34'));
+ x.fillStyle='#fff';x.fill(new Path2D('M256 226 78 352c-19 13-10 42 13 42h330c23 0 32-29 13-42Z'));
+ x.fillStyle='#ef86aa';x.fill(new Path2D('M256 372c-30-20-52-38-52-60 0-15 12-26 26-26 11 0 20 6 26 15 6-9 15-15 26-15 14 0 26 11 26 26 0 22-22 40-52 60Z'));
+ return c.toDataURL('image/png')}
+if(HAS_MANIFEST&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){window.addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})})}
 
 /* exported page runtime (runs inside the exported file) */
 function XRT(){var t=document.getElementById('xt'),tm;function toast(m){t.textContent=m;t.className='xt on';clearTimeout(tm);tm=setTimeout(function(){t.className='xt'},1500)}
@@ -672,6 +750,9 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
   case'selall':{const V=visible(),all=V.length&&V.every(o=>S.sel.has(o.id));V.forEach(o=>all?S.sel.delete(o.id):S.sel.add(o.id));renderGrid();renderSel();break}
   case'selexport':if(S.sel&&S.sel.size)openExport({ids:sortL(S.outfits.filter(o=>S.sel.has(o.id))).map(o=>o.id)});break;
   case'exportone':if(o)openExport({ids:[o.id]});break;
+  case'postone':if(o)openPostCopy([o.id]);break;
+  case'selpost':if(S.sel&&S.sel.size)openPostCopy(sortL(S.outfits.filter(x=>S.sel.has(x.id))).map(x=>x.id));break;
+  case'install':doInstall();break;
   case'selmove':{if(!S.sel||!S.sel.size)break;const v=await dialog({title:`${S.sel.size}벌을 어디로 옮길까요?`,select:[...cats().map(c=>[c.id,c.name]),['','미분류']],buttons:[{t:'취소',v:false},{t:'옮기기',v:true,cls:'pri'}]});if(v===null)break;try{const now=Date.now();for(const x of S.outfits.filter(x=>S.sel.has(x.id)))if(x.catId!==v)await store.saveOutfit({...x,catId:v,updatedAt:now});toast('카테고리를 옮겼어요')}catch(err){toast(errMsg(err))}break}
   case'seldel':{if(!S.sel||!S.sel.size)break;const L=S.outfits.filter(x=>S.sel.has(x.id));const ok=await dialog({title:`${L.length}벌 삭제`,body:'고른 의상과 샘플 이미지를 옷장에서 지울까요? 되돌릴 수 없어요.',buttons:[{t:'취소',v:false},{t:'삭제',v:true,cls:'pri'}]});if(!ok)break;try{for(const x of L){await store.delOutfit(x.id);if(x.imageId)store.delImage(x.imageId);S.sel.delete(x.id)}render();toast('의상을 지웠어요')}catch(err){toast(errMsg(err))}break}
   case'add':openEditor(null);break;
@@ -697,10 +778,11 @@ $('#rf').addEventListener('change',e=>{const f=e.target.files[0];e.target.value=
 $$('[data-ic]').forEach(i=>{i.outerHTML=ic(i.dataset.ic)});$$('[data-mark]').forEach(m=>{m.innerHTML=MARK});
 
 /* ---------- boot ---------- */
-applySkin(S.meta.theme);render();
+applySkin(S.meta.theme);render();updInst();
 (async()=>{
  let db=null,as=null,us=null;
- if(IN_ART){const use=n=>Promise.resolve(window.claude.use(n)).catch(()=>null);[db,as,DL,us]=await Promise.all(['db','assets','downloads','user'].map(use))}
+ if(IN_ART){const use=n=>Promise.resolve(window.claude.use(n)).catch(()=>null);[db,as,DL,us,DESK]=await Promise.all(['db','assets','downloads','user','desktop'].map(use));
+  if(DESK){try{deskState=DESK.install?await DESK.install.state():'unavailable'}catch(e){deskState='unavailable'}if(DESK.app&&DESK.app.dock){DESK.app.dock.setIcon(drawIcon()).catch(()=>{})}updInst()}}
  if(db){let canEdit=null;try{canEdit=us?await us.canEdit():null}catch(e){}S.canWrite=canEdit!==false&&!!as;S.mode=S.canWrite?'cloud':'readonly';store=Cloud;Cloud.init(db,as);
   if(!S.canWrite){const k=LS.get('skin',null);if(k)applySkin(k)}render()}
  else{store=Local;S.mode='local';S.canWrite=true;await Local.init();S.ready=true;applySkin(S.meta.theme);render()}

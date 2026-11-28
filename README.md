@@ -19,12 +19,15 @@ NovelAI 의상 태그를 카테고리별로 모아두고, 원클릭으로 복사
   - 고른 의상만 — **선택** 버튼으로 카드를 고른 뒤 하단 바의 **내보내기**
   - 의상 한 벌만 — 의상 상세 화면 위쪽의 **내보내기(↓)** 버튼 → 그 의상 전용 단독 페이지
 - **선택 모드** — 여러 벌을 골라 한 번에 내보내기 · 카테고리 이동 · 삭제
+- **글꾸 복사** — 고른 의상(또는 한 벌)을 배포 게시판용 꾸밈 글 HTML로 클립보드에 복사
+  (전부 한 div 안 인라인 스타일 · 표 없음 · 색 고정 · 테마 선택 · 미리보기)
+- **앱으로 설치 (PWA)** — 홈 화면 / 데스크톱에 설치해 앱처럼 쓰기, 한 번 연 뒤에는 오프라인에서도 열림
 - **백업 / 복원** — 이미지까지 포함한 `.json` 백업 파일로 다른 기기·브라우저에 옮기기
 
 ## GitHub Pages로 배포하기
 
 1. GitHub에서 새 저장소를 만듭니다 (예: `nai-closet`).
-2. 이 폴더의 파일을 전부 올립니다 — `index.html`, `favicon.svg`, `README.md`, `.nojekyll`
+2. 이 폴더의 파일을 **icons 폴더까지 전부** 올립니다 — `index.html`, `manifest.webmanifest`, `sw.js`, `icons/`, `favicon.svg`, `README.md`, `.nojekyll`
    - 웹에서 올릴 때: 저장소 화면 → **Add file → Upload files** → 파일 끌어다 놓기 → **Commit changes**
    - `.nojekyll`처럼 점으로 시작하는 파일이 안 보이면 숨김 파일 표시를 켜고 올려주세요 (없어도 동작은 합니다)
 3. 저장소 **Settings → Pages** 에서
@@ -34,6 +37,17 @@ NovelAI 의상 태그를 카테고리별로 모아두고, 원클릭으로 복사
 
 > 로컬에서 바로 쓰고 싶다면 `index.html`을 브라우저로 열어도 됩니다.
 > 단, 일부 브라우저는 `file://`에서 저장소나 복사를 제한할 수 있어 GitHub Pages(https)를 권장합니다.
+
+## 앱으로 설치하기
+
+GitHub Pages(https) 주소로 연 뒤:
+
+- **PC Chrome · Edge** — 화면 위쪽의 **앱 설치** 버튼, 또는 주소창 오른쪽 설치 아이콘
+- **안드로이드 Chrome** — **앱 설치** 버튼, 또는 메뉴 ⋮ → 앱 설치
+- **아이폰 · 아이패드 Safari** — 공유 버튼 → **홈 화면에 추가**
+
+> 파일을 더블클릭해서 연 상태(`file://`)에서는 설치되지 않아요. 꼭 https 주소로 열어주세요.
+> 설치 앱과 브라우저 탭은 같은 주소라면 같은 옷장 데이터를 씁니다.
 
 ## 데이터 저장에 대해
 
@@ -47,10 +61,13 @@ NovelAI 의상 태그를 카테고리별로 모아두고, 원클릭으로 복사
 
 ```
 nai-closet/
-├─ index.html    앱 본체 (HTML · CSS · JS 한 파일, 외부 라이브러리 없음)
-├─ favicon.svg   탭 아이콘
-├─ README.md     이 문서
-└─ .nojekyll     GitHub Pages가 파일을 가공하지 않도록 하는 빈 파일
+├─ index.html            앱 본체 (HTML · CSS · JS 한 파일, 외부 라이브러리 없음)
+├─ manifest.webmanifest  앱 설치 정보 (이름 · 아이콘 · 색)
+├─ sw.js                 오프라인 캐시 (앱 파일만 저장)
+├─ icons/                설치 아이콘 (192 · 512 · maskable · apple-touch)
+├─ favicon.svg           탭 아이콘
+├─ README.md             이 문서
+└─ .nojekyll             GitHub Pages가 파일을 가공하지 않도록 하는 빈 파일
 ```
 
 외부에서 불러오는 것은 Google Fonts(IBM Plex Sans KR, Jua, Gowun Batang, Cormorant Garamond)뿐이며,
