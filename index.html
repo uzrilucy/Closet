@@ -270,6 +270,13 @@ textarea.in{resize:vertical;min-height:96px;background:var(--sf);font-size:15px;
 .menu{display:grid;gap:8px}
 .menu .btn{justify-content:flex-start;border-radius:calc(var(--r)*.55);min-height:52px}
 .note{font-size:13px;color:var(--mu);margin:14px 0 0;line-height:1.6}
+.lk{display:grid;gap:8px;padding:4px 0 0}
+.lkr{display:flex;gap:10px;align-items:center}
+.lkr .th{width:38px;flex:none;aspect-ratio:832/1216;border-radius:6px;overflow:hidden;position:relative;background:var(--stgc)}
+.lkr .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.lkb{flex:1}
+.lkb label{display:block;font-size:12.5px;font-weight:600;margin-bottom:3px}
+.lkb .in{min-height:40px;padding:7px 12px;font-size:15px}
 .pvw{margin-top:12px;max-height:min(46vh,420px);overflow:auto;border-radius:calc(var(--r)*.6);border:1px dashed var(--ln);padding:12px;background:repeating-conic-gradient(#f1f1f4 0 25%,#fff 0 50%) 50%/18px 18px}
 .pvw.busy{opacity:.5}
 .dlg p.pre{white-space:pre-line}
@@ -549,6 +556,7 @@ function openEditor(id){
  <div class="field"><label>샘플 이미지 <span class="opt">선택</span></label><div class="drop" id="eD"><div class="pv" id="ePv"></div><div><p class="dtt" id="eI"></p><div class="drow"><label class="btn sm" for="eF" tabindex="0">${ic('img')} 이미지 고르기</label><input id="eF" type="file" accept="image/png,image/jpeg,image/webp" hidden><button type="button" class="btn sm ghost" id="eRm">이미지 빼기</button></div><p class="hint">끌어다 놓거나 붙여넣어도 돼요. NAI 생성 정보를 포함한 메타데이터를 지운 PNG로 올라가고, 투명 배경은 그대로 남아요.</p></div></div></div>
  <div class="field"><div class="lrow"><label>NAI 태그</label><button type="button" class="btn sm ghost" id="eAdd">${ic('plus')} 블록 추가</button></div><div id="eB"></div></div>
  <div class="field"><label for="eLi">라벨 <span class="opt">Enter나 쉼표로 추가</span></label><div class="chipin" id="eL"><input id="eLi" list="eLd" maxlength="24" placeholder="예: 큐트, 판타지, 라벤더"></div><datalist id="eLd">${allLabels().map(l=>`<option value="${esc(l)}">`).join('')}</datalist></div>
+ <div class="field"><label for="eU">글꾸용 이미지 링크 <span class="opt">선택 · 글꾸 복사할 때 이 주소로 이미지를 넣어요</span></label><input class="in" id="eU" type="url" inputmode="url" value="${esc(o?.postImg||'')}" placeholder="https://… 이미지 주소" autocomplete="off" spellcheck="false"></div>
  <div class="field"><label for="eM">메모 <span class="opt">선택</span></label><textarea class="in" id="eM" rows="2" placeholder="컨셉 한 줄, 그림체 프리셋, 시드 등">${esc(o?.memo||'')}</textarea></div>
  <div class="mf"><button type="button" class="btn" data-x>취소</button><button type="submit" class="btn pri" id="eS">${o?'수정 저장':'옷장에 걸기'}</button></div></form>`;
  const blk=(b={label:'',text:''})=>{const d=document.createElement('div');d.className='eb';d.innerHTML=`<div class="ebh"><input class="in ebl" maxlength="30" value="${esc(b.label)}" placeholder="블록 이름 (예: 의상)" aria-label="블록 이름"><button type="button" class="ib" data-rmb aria-label="블록 삭제">${ic('x')}</button></div><textarea class="in ebt" rows="4" placeholder="NAI 태그를 붙여넣으세요" aria-label="태그">${esc(b.text)}</textarea>`;$('#eB',el).appendChild(d);return d};
@@ -576,13 +584,14 @@ function openEditor(id){
  el._esc=tryClose;
  $('form',el).addEventListener('submit',async e=>{e.preventDefault();const title=$('#eT',el).value.trim();if(!title){$('#eT',el).focus();toast('의상 이름을 적어주세요');return}
   if(li.value.trim()){addLabel(li.value);li.value=''}
+  const pimg=$('#eU',el).value.trim();if(pimg&&!okLink(pimg)){$('#eU',el).focus();toast('글꾸용 이미지 링크는 https로 시작하는 주소만 넣을 수 있어요');return}
   const bl=$$('.eb',el).map(b=>({label:$('.ebl',b).value.trim()||'태그',text:$('.ebt',b).value.trim()})).filter(b=>b.text);
   let catId=$('#eC',el).value;if(catId==='__new')catId='';
   const btn=$('#eS',el);btn.disabled=true;btn.textContent=E.img?'이미지 올리는 중…':'저장 중…';
   try{let imageId=o?.imageId||null,imageUrl=o?.imageUrl||null,w=o?.w||null,h=o?.h||null,alpha=!!o?.alpha,old=null;
    if(E.img){const r=await store.putImage(E.img.blob);old=imageId;imageId=r.id;imageUrl=r.url||null;w=E.img.w;h=E.img.h;alpha=E.img.alpha}
    else if(E.removed){old=imageId;imageId=null;imageUrl=null;w=null;h=null;alpha=false}
-   const now=Date.now();const rec={id:o?.id||uid('o'),catId,title,blocks:bl,labels:E.labels,memo:$('#eM',el).value.trim(),imageId,imageUrl,w,h,alpha,createdAt:o?.createdAt||now,updatedAt:now};
+   const now=Date.now();const rec={id:o?.id||uid('o'),catId,title,blocks:bl,labels:E.labels,memo:$('#eM',el).value.trim(),postImg:pimg,imageId,imageUrl,w,h,alpha,createdAt:o?.createdAt||now,updatedAt:now};
    await store.saveOutfit(rec);if(old)store.delImage(old);if(E.img)URL.revokeObjectURL(E.img.url);
    el._onclose=null;closeOv(el);toast(o?'수정했어요':'옷장에 걸었어요')}
   catch(err){toast(errMsg(err));btn.disabled=false;btn.textContent=o?'수정 저장':'옷장에 걸기'}});
@@ -604,7 +613,7 @@ async function restore(file){let j;try{j=JSON.parse(await file.text())}catch(e){
  try{for(const c of (j.cats||[]))if(c&&c.id)await store.saveCat({id:String(c.id),name:String(c.name||'카테고리').slice(0,30),order:+c.order||0,createdAt:+c.createdAt||Date.now()});
   let n=0;for(const o of j.outfits){if(!o||!o.id)continue;let imageId=null,imageUrl=null;if(o.image){const b=fromDataURL(o.image);if(b){const r=await store.putImage(b);imageId=r.id;imageUrl=r.url||null}}
    const ex=S.outfits.find(x=>x.id===o.id);if(ex&&ex.imageId&&ex.imageId!==imageId)store.delImage(ex.imageId);
-   await store.saveOutfit({id:String(o.id),catId:String(o.catId||''),title:String(o.title||'').slice(0,80),blocks:(o.blocks||[]).map(b=>({label:String(b.label||'태그'),text:String(b.text||'')})),labels:(o.labels||[]).map(String),memo:String(o.memo||''),imageId,imageUrl,w:o.w||null,h:o.h||null,alpha:!!o.alpha,createdAt:+o.createdAt||Date.now(),updatedAt:+o.updatedAt||Date.now()});n++;toast(`불러오는 중… ${n}/${j.outfits.length}`)}
+   await store.saveOutfit({id:String(o.id),catId:String(o.catId||''),title:String(o.title||'').slice(0,80),blocks:(o.blocks||[]).map(b=>({label:String(b.label||'태그'),text:String(b.text||'')})),labels:(o.labels||[]).map(String),memo:String(o.memo||''),postImg:okLink(o.postImg)?String(o.postImg).trim():'',imageId,imageUrl,w:o.w||null,h:o.h||null,alpha:!!o.alpha,createdAt:+o.createdAt||Date.now(),updatedAt:+o.updatedAt||Date.now()});n++;toast(`불러오는 중… ${n}/${j.outfits.length}`)}
   if(!S.outfits.length&&j.meta)await store.saveMeta({...S.meta,...j.meta});toast(`의상 ${n}벌을 불러왔어요`)}catch(e){toast(errMsg(e))}}
 const fname=t=>String(t||'옷장').replace(/[\\/:*?"<>|]+/g,'').trim().slice(0,60)||'옷장';
 function openExport(pre){const el=document.createElement('div');el.className='ov dov';
@@ -627,40 +636,48 @@ function openExport(pre){const el=document.createElement('div');el.className='ov
   if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});openOv(el)}
 
 /* ---------- 글꾸 (forum post) ---------- */
-function hlInline(t,k){let neg=false;return esc(t).replace(/(-?\d+(?:\.\d+)?::)|(::)|(,)/g,(m,w,c)=>{if(w){neg=w[0]==='-';return`<span style="color:${neg?k.neg:k.ac};font-weight:700;">${w}</span>`}if(c){const r=`<span style="color:${neg?k.neg:k.ac};font-weight:700;">::</span>`;neg=false;return r}return`<span style="color:${k.mu};">,</span>`})}
+function hlInline(t,k){let neg=false;return esc(t).replace(/(-?\d+(?:\.\d+)?::)|(::)/g,(m,w)=>{if(w)neg=w[0]==='-';const r=`<b style="color:${neg?k.neg:k.ac};">${m}</b>`;if(!w)neg=false;return r})}
 const solid=(g,f)=>/^#/.test(g)?g:f;
-async function buildPost(ids,skin,opt,prog){
- const k=skinOf(skin),L=sortL(S.outfits.filter(o=>ids.includes(o.id))),one=L.length===1;
- const acs=solid(k.acg,k.ac),dark=k.scheme==='dark';
- const imgs=new Map();
- if(opt.img){let i=0;const w=L.filter(o=>o.imageId);for(const o of w){const b=await store.blob(o);if(b){const u=await toDataURL(b);if(/^data:image\//.test(u))imgs.set(o.id,u)}prog&&prog(++i,w.length)}}
- const F="font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;";
+const okLink=u=>/^https:\/\/[^\s"'<>]+$/i.test(String(u||'').trim());
+const hx=c=>String(c).replace(/^#([0-9a-f])\1([0-9a-f])\2([0-9a-f])\3$/i,'#$1$2$3');
+function buildPost(ids,skin,opt){
+ const k0=skinOf(skin),k={};for(const x in k0)k[x]=typeof k0[x]==='string'?hx(k0[x]):k0[x];
+ const L=sortL(S.outfits.filter(o=>ids.includes(o.id))),one=L.length===1,acs=hx(solid(k.acg,k.ac)),dark=k.scheme==='dark',T=esc(S.meta.title||'나의 캐릭터 옷장');
  let aw='';
- if(k.aw==='stripe'){aw=`<div style="height:5px;background-color:${k.hook};"></div><div style="display:flex;height:22px;overflow:hidden;">${Array.from({length:18},(_,i)=>`<span style="flex:1;background-color:${i%2?k.aw2:k.aw1};border-radius:0 0 999px 999px;"></span>`).join('')}</div>`}
- else if(k.aw==='rule'){aw=`<div style="height:14px;"></div><div style="margin:0 20px;border-top:3px double ${k.hook};text-align:center;height:0;"><span style="display:inline-block;position:relative;top:-11px;padding:0 10px;background-color:${k.bg};color:${k.hook};font-size:13px;line-height:18px;">◆</span></div>`}
- else aw='<div style="height:10px;"></div>';
- const pill=(t,on)=>`<span style="display:inline-block;padding:1px 9px;margin:0 4px 4px 0;border-radius:999px;background-color:${on?acs:k.sf2};color:${on?k.acI:k.mu};font-size:12px;">${t}</span>`;
- const blk=b=>`<div style="margin:12px 0 0;border-radius:12px;border:1px solid ${k.ln};background-color:${k.bg};overflow:hidden;"><div style="padding:8px 14px;border-bottom:1px dashed ${k.ln};font-size:13px;font-weight:700;color:${k.ink};background-color:${k.sf};"><span style="display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background-color:${k.ac};vertical-align:1px;"></span>${esc(b.label||'태그')}<span style="float:right;font-weight:400;font-size:12px;color:${k.mu};">태그 ${tagCount(b.text)}개</span></div><div style="padding:10px 14px 12px;font-size:13.5px;line-height:1.8;color:${k.ink};background-color:${k.bg};word-break:break-word;-webkit-user-select:all;user-select:all;">${hlInline(b.text,k)}</div></div>`;
- const card=o=>{const c=catById(o.catId),u=imgs.get(o.id),bl=(o.blocks||[]).filter(b=>b.text);return`<div style="margin:16px 20px 0;padding:18px;border-radius:16px;border:1px solid ${k.ln};background-color:${k.sf};color:${k.ink};">${one?'':`<div style="font-size:18px;font-weight:800;line-height:1.3;color:${k.ink};">${esc(o.title)}</div><div style="margin:3px 0 0;font-size:12.5px;color:${k.mu};">${esc(c?c.name:'미분류')}</div>`}${(o.labels||[]).length?`<div style="margin:${one?0:8}px 0 0;">${o.labels.map(l=>pill('#'+esc(l))).join('')}</div>`:''}${u?`<div style="margin:12px 0 0;text-align:center;"><img src="${u}" alt="${esc(o.title)}" style="display:inline-block;width:100%;max-width:340px;height:auto;border-radius:12px;background-color:${dark?k.sf2:'#ffffff'};border:1px solid ${k.ln};"></div>`:''}${bl.map(blk).join('')}${opt.memo&&o.memo?`<div style="margin:12px 0 0;padding:10px 14px;border-radius:12px;border:1px dashed ${k.ln};font-size:13px;color:${k.mu};white-space:pre-wrap;">${esc(o.memo)}</div>`:''}</div>`};
+ if(k.aw==='stripe')aw=`<div style="border-top:5px solid ${k.hook};display:flex;height:20px;overflow:hidden;">${Array.from({length:14},(_,i)=>`<i style="flex:1;background:${i%2?k.aw2:k.aw1};border-radius:0 0 99px 99px;"></i>`).join('')}</div>`;
+ else if(k.aw==='rule')aw=`<div style="margin:14px 20px 0;border-top:3px double ${k.hook};text-align:center;height:0;"><span style="position:relative;top:-11px;padding:0 10px;background:${k.bg};color:${k.hook};font-size:13px;">◆</span></div>`;
+ const pill=t=>`<span style="display:inline-block;padding:0 9px;margin:0 4px 4px 0;border-radius:99px;background:${k.sf2};color:${k.mu};font-size:12px;">${t}</span>`;
+ const blk=b=>`<div style="margin-top:12px;border:1px solid ${k.ln};border-radius:12px;overflow:hidden;"><div style="padding:7px 14px;border-bottom:1px dashed ${k.ln};background:${k.sf};color:${k.ink};font-size:13px;font-weight:700;"><span style="color:${k.ac};">●</span> ${esc(b.label||'태그')}<span style="float:right;font-weight:400;font-size:12px;color:${k.mu};">${tagCount(b.text)}개</span></div><div style="padding:10px 14px;background:${k.bg};color:${k.ink};font-size:13.5px;line-height:1.8;word-break:break-word;-webkit-user-select:all;user-select:all;">${hlInline(b.text,k)}</div></div>`;
+ const pic=(o,u)=>opt.pv&&IN_ART?`<div style="margin-top:12px;padding:22px 10px;border:1px dashed ${k.ln};border-radius:12px;text-align:center;color:${k.mu};font-size:12.5px;">🖼 샘플 이미지 자리<br><span style="word-break:break-all;">${esc(u)}</span></div>`:`<div style="margin-top:12px;text-align:center;"><img src="${esc(u)}" alt="${esc(o.title)}" style="width:100%;max-width:340px;border-radius:12px;background:${dark?k.sf2:'#fff'};"></div>`;
+ const card=o=>{const c=catById(o.catId),u=opt.links&&opt.links[o.id],bl=(o.blocks||[]).filter(b=>b.text);return`<div style="margin:16px 20px 0;padding:18px;border:1px solid ${k.ln};border-radius:16px;background:${k.sf};color:${k.ink};">${one?'':`<div style="font-size:18px;font-weight:800;color:${k.ink};">${esc(o.title)}</div><div style="font-size:12.5px;color:${k.mu};">${esc(c?c.name:'미분류')}</div>`}${(o.labels||[]).length?`<div style="margin-top:${one?0:8}px;">${o.labels.map(l=>pill('#'+esc(l))).join('')}</div>`:''}${u&&okLink(u)?pic(o,u):''}${bl.map(blk).join('')}${opt.memo&&o.memo?`<div style="margin-top:12px;padding:10px 14px;border:1px dashed ${k.ln};border-radius:12px;color:${k.mu};font-size:13px;white-space:pre-wrap;">${esc(o.memo)}</div>`:''}</div>`};
  const c0=one?catById(L[0].catId):null;
- const head=one?`<div style="display:inline-block;padding:3px 13px;border-radius:999px;background-color:${k.sf};border:1px solid ${k.ln};color:${k.ac};font-size:12.5px;font-weight:700;">${esc(S.meta.title||'나의 캐릭터 옷장')} · ${esc(c0?c0.name:'미분류')}</div><div style="margin:12px 0 0;font-size:30px;line-height:1.2;font-weight:800;color:${k.ink};">${esc(L[0].title)}</div>`
-  :`<div style="display:inline-block;padding:3px 13px;border-radius:999px;background-color:${k.sf};border:1px solid ${k.ln};color:${k.ac};font-size:12.5px;font-weight:700;">의상 ${L.length}벌</div><div style="margin:12px 0 0;font-size:30px;line-height:1.2;font-weight:800;color:${k.ink};">${esc(S.meta.title||'나의 캐릭터 옷장')}</div>`;
- return`<div style="max-width:680px;margin:0 auto;background-color:${k.bg};border:1px solid ${k.ln};border-radius:20px;overflow:hidden;${F}color:${k.ink};line-height:1.7;word-break:keep-all;">${aw}<div style="padding:24px 20px 2px;text-align:center;">${head}<div style="margin:8px 0 0;font-size:12.5px;color:${k.mu};">태그 칸을 누르면 한 번에 선택돼요</div></div>${L.map(card).join('')}<div style="margin:20px 0 0;padding:14px 20px 18px;border-top:1px dashed ${k.ln};text-align:center;font-size:12px;color:${k.mu};">${esc(S.meta.title||'나의 캐릭터 옷장')} ♡</div></div>`}
+ const tag=t=>`<span style="padding:3px 13px;border:1px solid ${k.ln};border-radius:99px;background:${k.sf};color:${k.ac};font-size:12.5px;font-weight:700;">${t}</span>`;
+ return`<div style="max-width:680px;margin:0 auto;border:1px solid ${k.ln};border-radius:20px;overflow:hidden;background:${k.bg};color:${k.ink};font-family:'Pretendard','Apple SD Gothic Neo','Malgun Gothic',sans-serif;line-height:1.7;word-break:keep-all;">${aw}<div style="padding:24px 20px 0;text-align:center;">${tag(one?`${T} · ${esc(c0?c0.name:'미분류')}`:`의상 ${L.length}벌`)}<div style="margin-top:12px;font-size:30px;line-height:1.2;font-weight:800;color:${k.ink};">${one?esc(L[0].title):T}</div><div style="margin-top:6px;font-size:12.5px;color:${k.mu};">태그 칸을 누르면 한 번에 선택돼요</div></div>${L.map(card).join('')}<div style="margin-top:20px;padding:14px 20px;border-top:1px dashed ${k.ln};text-align:center;color:${k.mu};font-size:12px;">${T} ♡</div></div>`}
 async function copyPost(html){
  try{if(window.ClipboardItem&&navigator.clipboard&&navigator.clipboard.write){await navigator.clipboard.write([new ClipboardItem({'text/plain':new Blob([html],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})})]);return true}}catch(e){}
  return copyText(html)}
-function openPostCopy(ids){const el=document.createElement('div');el.className='ov dov';const curSkin=S.canWrite?S.meta.theme:LS.get('skin',S.meta.theme);const one=ids.length===1?S.outfits.find(o=>o.id===ids[0]):null;const hasImg=S.outfits.some(o=>ids.includes(o.id)&&o.imageId);
- el.innerHTML=`<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="gH"><h3 id="gH">글꾸로 복사</h3><p>${one?`'${esc(one.title)}'`:`선택한 의상 ${ids.length}벌`}을 배포 게시판용 꾸밈 글로 만들어요. 전부 한 div 안 인라인 스타일, 표 없음, 색 고정이에요.</p>
+function openPostCopy(ids){const el=document.createElement('div');el.className='ov dov';const curSkin=S.canWrite?S.meta.theme:LS.get('skin',S.meta.theme);
+ const L=sortL(S.outfits.filter(o=>ids.includes(o.id))),one=L.length===1?L[0]:null,links={};L.forEach(o=>{links[o.id]=o.postImg||''});
+ const anyLink=L.some(o=>o.postImg);
+ el.innerHTML=`<div class="dlg wide" role="dialog" aria-modal="true" aria-labelledby="gH"><h3 id="gH">글꾸로 복사</h3><p>${one?`'${esc(one.title)}'`:`선택한 의상 ${L.length}벌`}을 배포 게시판용 꾸밈 글로 만들어요. 전부 한 div 안 인라인 스타일, 표 없음, 색 고정이에요.</p>
  <div class="opts"><div class="field" style="margin:0"><label for="gSk">테마</label><select class="in" id="gSk">${Object.keys(SKINS).map(x=>`<option value="${x}" ${x===curSkin?'selected':''}>${skinOf(x).name}</option>`).join('')}</select></div>
  <label class="rad"><input type="checkbox" id="gMemo" checked> 메모 넣기</label>
- <label class="rad ${hasImg?'':'off'}"><input type="checkbox" id="gImg" ${hasImg?'':'disabled'}> 샘플 이미지 넣기 <span class="opt">글이 아주 길어지고, 게시판에 따라 이미지가 지워질 수 있어요</span></label></div>
+ <label class="rad"><input type="checkbox" id="gImg" ${anyLink?'checked':''}> 샘플 이미지 넣기 <span class="opt">이미지 주소(링크)로 넣어요</span></label>
+ <div class="lk" id="gLk" ${anyLink?'':'hidden'}>${L.map(o=>{const src=store.src(o);return`<div class="lkr"><div class="th">${src?`<img src="${esc(src)}" alt="">`:''}</div><div class="lkb"><label for="gL_${esc(o.id)}">${esc(o.title)}</label><input class="in" type="url" inputmode="url" id="gL_${esc(o.id)}" data-lk="${esc(o.id)}" value="${esc(o.postImg||'')}" placeholder="https://… 이미지 주소" autocomplete="off" spellcheck="false"></div></div>`}).join('')}<p class="hint">게시판이나 이미지 호스팅에 올린 이미지의 <b>이미지 주소 복사</b>로 얻은 https 주소를 넣으세요. 비워두면 그 의상은 이미지 없이 들어가요.${S.canWrite?' 넣은 주소는 의상에 기억돼요.':''}</p></div></div>
  <div class="pvw" id="gPv" aria-label="미리보기"></div><p class="prog" id="gP"></p>
- <div class="dbtn"><button type="button" class="btn" data-done>닫기</button><button type="button" class="btn pri" data-go disabled>${ic('copy')} HTML 코드 복사</button></div></div>`;
- let html='',seq=0;
- const make=async()=>{const my=++seq,go=$('[data-go]',el),pv=$('#gPv',el);go.disabled=true;pv.classList.add('busy');
-  try{const h=await buildPost(ids,$('#gSk',el).value,{img:$('#gImg',el).checked,memo:$('#gMemo',el).checked},(i,t)=>{$('#gP',el).textContent=`이미지 묶는 중… ${i}/${t}`});if(my!==seq)return;html=h;pv.innerHTML=h;pv.classList.remove('busy');go.disabled=false;$('#gP',el).textContent=`${(new Blob([h]).size/1024).toFixed(h.length>1048576?0:1)} KB`}catch(e){$('#gP',el).textContent='만들지 못했어요'}};
- el.addEventListener('change',e=>{if(e.target.matches('#gSk,#gImg,#gMemo'))make()});
- el.addEventListener('click',async e=>{if(e.target.closest('[data-go]')){if(!html)return;const ok=await copyPost(html);toast(ok?'글꾸 HTML을 복사했어요. 게시판 HTML 입력란에 붙여넣으세요':'복사하지 못했어요');if(ok)closeOv(el);return}if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});
+ <div class="dbtn"><button type="button" class="btn" data-done>닫기</button><button type="button" class="btn pri" data-go>${ic('copy')} HTML 코드 복사</button></div></div>`;
+ let html='';
+ const opts=()=>{const img=$('#gImg',el).checked,lk={};if(img)L.forEach(o=>{const v=links[o.id].trim();if(okLink(v))lk[o.id]=v});return{memo:$('#gMemo',el).checked,links:lk}};
+ const make=()=>{const sk=$('#gSk',el).value,o=opts();html=buildPost(ids,sk,o);$('#gPv',el).innerHTML=buildPost(ids,sk,{...o,pv:true});
+  const bad=$('#gImg',el).checked?L.filter(x=>links[x.id].trim()&&!okLink(links[x.id])).length:0;
+  $$('[data-lk]',el).forEach(i=>{const v=i.value.trim();i.style.borderColor=v&&!okLink(v)?'var(--neg)':''});
+  $('#gP',el).textContent=`복사될 코드 ${(new Blob([html]).size/1024).toFixed(1)} KB`+(bad?` · https로 시작하지 않는 주소 ${bad}개는 빠졌어요`:'')};
+ let tm;el.addEventListener('input',e=>{const i=e.target.closest('[data-lk]');if(i){links[i.dataset.lk]=i.value;clearTimeout(tm);tm=setTimeout(make,250)}});
+ el.addEventListener('change',e=>{if(e.target.id==='gImg')$('#gLk',el).hidden=!e.target.checked;if(e.target.matches('#gSk,#gImg,#gMemo'))make()});
+ el.addEventListener('click',async e=>{if(e.target.closest('[data-go]')){make();const ok=await copyPost(html);toast(ok?'글꾸 HTML을 복사했어요. 게시판 HTML 입력란에 붙여넣으세요':'복사하지 못했어요');
+   if(ok&&S.canWrite){for(const o of L){const v=links[o.id].trim();if((okLink(v)||v==='')&&v!==(o.postImg||'')){try{await store.saveOutfit({...o,postImg:v})}catch(_){}}}}
+   if(ok)closeOv(el);return}
+  if(e.target.closest('[data-done]')||e.target===el)closeOv(el)});
  openOv(el);make()}
 
 /* ---------- install ---------- */
