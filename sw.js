@@ -1,5 +1,5 @@
 /* 나의 캐릭터 옷장 — 오프라인 캐시 (앱 파일만 저장, 옷장 데이터는 브라우저 IndexedDB에 따로 있음) */
-const CACHE = 'nai-closet-v4';
+const CACHE = 'nai-closet-v5';
 const CORE = ['./', './index.html', './manifest.webmanifest', './favicon.svg',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
